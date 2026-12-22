@@ -319,7 +319,7 @@ public sealed class ReviewCommandTests : IDisposable
     public async Task AGeneratedFileIsListedForTheReviewerAndRecordedAsNotReviewed()
     {
         await ProjectAsync();
-        string lockFile = "{ \"version\": 1, \"dependencies\": {} }\n" + string.Concat(Enumerable.Repeat("  \"package\": \"1.0.0\",\n", 6_000));
+        string lockFile = "{ \"version\": 1, \"dependencies\": {\n" + string.Join(",\n", Enumerable.Range(0, 6_000).Select(index => $"  \"package{index}\": \"1.0.0\"")) + "\n} }\n";
         File.WriteAllText(Path.Combine(root.FullName, "src", "packages.lock.json"), lockFile);
         await GitAsync("add", "src/packages.lock.json");
         await GitAsync("commit", "-q", "-m", "lock");
@@ -331,7 +331,7 @@ public sealed class ReviewCommandTests : IDisposable
         Assert.Contains("Generated files listed, not reviewed (the reviewer gets their path, size and hash): src/packages.lock.json.", output, StringComparison.Ordinal);
         string marker = Regex.Match(Assert.Single(claude.Prompts), @"<(data-[0-9a-f]{16}) kind=""diff""").Groups[1].Value;
         string shown = Fenced(claude.Prompts[0], marker, "diff");
-        Assert.DoesNotContain("\"package\": \"1.0.0\"", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"package0\": \"1.0.0\"", shown, StringComparison.Ordinal);
         Assert.Contains("- src/packages.lock.json (", shown, StringComparison.Ordinal);
         using JsonDocument evidence = JsonDocument.Parse(File.ReadAllText(Assert.Single(RunFiles())));
         Assert.True(evidence.RootElement.GetProperty("ofRecord").GetBoolean());
