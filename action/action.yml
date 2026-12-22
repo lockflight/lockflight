@@ -153,7 +153,10 @@ runs:
         if command -v sha256sum >/dev/null 2>&1; then echo "$sum  $RUNNER_TEMP/$archive" | sha256sum -c -
         else echo "$sum  $RUNNER_TEMP/$archive" | shasum -a 256 -c -; fi
         case "$archive" in
-          *.zip) unzip -o -q "$RUNNER_TEMP/$archive" "$binary" -d "$RUNNER_TEMP" ;;
+          *.zip)
+            # Not every Windows runner's Git Bash has unzip; Windows' own tar (bsdtar) reads a zip, which Git Bash's GNU tar does not.
+            if command -v unzip >/dev/null 2>&1; then unzip -o -q "$RUNNER_TEMP/$archive" "$binary" -d "$RUNNER_TEMP"
+            else "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" "$binary"; fi ;;
           *) tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" "$binary" ;;
         esac
         echo "LOCKFLIGHT_GITLEAKS=$RUNNER_TEMP/$binary" >> "$GITHUB_ENV"

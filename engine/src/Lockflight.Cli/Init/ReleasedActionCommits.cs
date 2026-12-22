@@ -12,6 +12,7 @@ internal static class ReleasedActionCommits
     /// <summary>The pins, newest first; 0.3.0 and 0.3.1 pinned <c>6960ea75</c>.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
+        "c165265211a87174d5ccd03fe95ff3a84ea2853d",
         "5d43a5b6a33b0b480a1e551d5b9c06963fa4498a",
         "ad1778453619e848f073620a502cb2948fcf2b6e",
         "c3c62593abf11dbdda437248c0fc72d55dff034e",
