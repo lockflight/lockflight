@@ -172,6 +172,9 @@ public sealed class ManifestParserTests
     [InlineData("gates:\n  coverage: 80\n", "'gates.coverage' must be a mapping")]
     [InlineData("gates:\n  coverage:\n    collector: dotcover\n", "gates.coverage.collector")]
     [InlineData("gates:\n  coverage:\n    patchThreshold: 101\n", "gates.coverage.patchThreshold")]
+    [InlineData("gates:\n  timeoutSeconds: +300\n", "gates.timeoutSeconds")]
+    [InlineData("gates:\n  coverage:\n    patchThreshold: \" 80\"\n", "gates.coverage.patchThreshold")]
+    [InlineData("gates:\n  coverage:\n    minChangedLines: -0\n", "gates.coverage.minChangedLines")]
     [InlineData("gates:\n  coverage:\n    branch: 80\n", "unknown key 'gates.coverage.branch'")]
     [InlineData("gates:\n  quality: fail\n", "'gates.quality' must be a mapping")]
     [InlineData("gates:\n  quality:\n    suppressions: warn\n", "'gates.quality.suppressions' must be fail, report or off")]
@@ -296,5 +299,14 @@ public sealed class ManifestParserTests
 
         Assert.Equal(ManifestLoadStatus.Invalid, result.Status);
         Assert.Contains(message, result.Error!.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ASecondYamlDocumentIsAnErrorNotIgnored()
+    {
+        ManifestLoadResult result = Parse("version: 2\n---\nprotected:\n  - secrets/**\n");
+
+        Assert.Contains("must be one YAML document", result.Error!.Message, StringComparison.Ordinal);
+        Assert.Equal(3, result.Error.Line);
     }
 }
