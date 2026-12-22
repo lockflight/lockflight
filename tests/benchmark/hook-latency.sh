@@ -60,7 +60,7 @@ done
 RUNS="${RUNS:-1000}" WARMUP="${WARMUP:-50}" COLD="${COLD:-20}" JSON_OUT="${JSON_OUT:-}" \
   "$py" - "$(native "$here/../../plugins/lockflight/bin/lockflight-hook")" "$(native "$fixture")" "$(native "$project")" \
   "${plains[@]}" "${engines[@]}" <<'PY'
-import hashlib, json, os, random, shutil, statistics, subprocess, sys, time
+import hashlib, itertools, json, os, random, shutil, statistics, subprocess, sys, time
 
 shim, scratch, worktrees = sys.argv[1], sys.argv[2], sys.argv[3]
 rest = sys.argv[4:]
@@ -83,7 +83,12 @@ def bash(root, command):
 def link(engine, root):
     """As `lockflight link` leaves a project: the engine copied into .lockflight/bin with its SHA-256 recorded beside it."""
     folder = os.path.join(root, ".lockflight", "bin")
-    shutil.rmtree(folder, ignore_errors=True)
+    # Windows can still hold the engine that just ran from here, so the removal is tried again for a few seconds.
+    for _ in range(50):
+        shutil.rmtree(folder, ignore_errors=True)
+        if not os.path.exists(folder):
+            break
+        time.sleep(0.1)
     os.makedirs(folder)
     target = os.path.join(folder, "lockflight.exe" if engine.lower().endswith(".exe") else "lockflight")
     shutil.copy2(engine, target)
@@ -92,10 +97,14 @@ def link(engine, root):
     with open(os.path.join(folder, "lockflight.sha256"), "w", newline="\n") as record:
         record.write(digest + "\n")
 
+cold_copies = itertools.count()
+
 def fresh_copy(engine, index):
-    """A new file with the engine's bytes, as an install or update leaves it."""
-    folder = os.path.join(scratch, "cold", str(index))
-    shutil.rmtree(folder, ignore_errors=True)
+    """A new file with the engine's bytes, as an install or update leaves it. Each copy gets a folder of its own: Windows can
+    still hold the copy that just ran, so the earlier ones are removed when they can be and their folder is never reused."""
+    parent = os.path.join(scratch, "cold", str(index))
+    shutil.rmtree(parent, ignore_errors=True)
+    folder = os.path.join(parent, str(next(cold_copies)))
     os.makedirs(folder)
     target = os.path.join(folder, os.path.basename(engine))
     shutil.copy2(engine, target)
