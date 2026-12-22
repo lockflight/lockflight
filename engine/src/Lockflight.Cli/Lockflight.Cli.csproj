@@ -62,6 +62,6 @@
     <EmbeddedResource Include="../../../plugins/lockflight/bin/lockflight-hook" LogicalName="Lockflight.Cli.lockflight-hook" Visible="false" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>
