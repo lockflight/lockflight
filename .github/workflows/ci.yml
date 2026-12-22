@@ -734,6 +734,19 @@ jobs:
           [ "$OUTCOME" = failure ] && [ -z "$VERDICT" ] && [ ! -e "$RUNNER_TEMP/lockflight-evidence/evidence.json" ]
           cat "$RUNNER_TEMP/lockflight-evidence/refused.json"
           rm -rf "$RUNNER_TEMP/lockflight-evidence" "$RUNNER_TEMP/lockflight-verdict"
+      # Like the planted result above, the refusal can take a moment to be listed after its upload. The report below looks it
+      # up by name right away, so the same lookup is tried here first and waited for when it finds nothing; the two reports
+      # that follow an upload further down do the same.
+      - name: Look for the refusal in the run's artifacts
+        id: first-lock-listed
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lockflight-evidence-${{ matrix.rid }}-first-lock
+          path: ${{ runner.temp }}/listed
+      - name: Wait for the refusal to be listed
+        if: steps.first-lock-listed.outcome == 'failure'
+        run: sleep 20
       # The report reads the refusal from the uploaded artifact: FAIL with the reason and the failed check, not "the judge did
       # not finish".
       - name: The report of the refused first lock
@@ -850,6 +863,16 @@ jobs:
         with:
           name: lockflight-substitute-${{ matrix.rid }}
           path: ${{ runner.temp }}/substitute/
+      - name: Look for the substitute in the run's artifacts
+        id: substitute-listed
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.substitute-upload.outputs.artifact-id }}
+          path: ${{ runner.temp }}/listed
+      - name: Wait for the substitute to be listed
+        if: steps.substitute-listed.outcome == 'failure'
+        run: sleep 20
       - name: The verified report handed the substitute's id with the judge's digest
         id: other-id
         continue-on-error: true
@@ -885,6 +908,16 @@ jobs:
           name: lockflight-evidence-${{ matrix.rid }}-pass
           path: ${{ runner.temp }}/substitute/
           overwrite: true
+      - name: Look for the replacement in the run's artifacts
+        id: replacement-listed
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lockflight-evidence-${{ matrix.rid }}-pass
+          path: ${{ runner.temp }}/listed
+      - name: Wait for the replacement to be listed
+        if: steps.replacement-listed.outcome == 'failure'
+        run: sleep 20
       - name: The report that takes the evidence by name
         id: by-name
         continue-on-error: true
