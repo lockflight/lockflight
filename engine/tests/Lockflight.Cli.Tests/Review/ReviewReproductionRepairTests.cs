@@ -35,7 +35,9 @@ public sealed class ReviewReproductionRepairTests : ReviewReproductionScenario
         Assert.Contains("- tests/Shop.Tests/Shop.Tests.csproj: net10.0, xUnit v3; references src/Shop/Shop.csproj", claude.Prompts[0], StringComparison.Ordinal);
         Assert.Contains("// src/Shop/PriceCalculator.cs\nnamespace Shop.Pricing;", claude.Prompts[0].ReplaceLineEndings("\n"), StringComparison.Ordinal);
         string repair = claude.Prompts[1];
-        Assert.Contains("`tests/Shop.Tests/Shop.Tests.csproj`", repair, StringComparison.Ordinal);
+        string instructions = repair[..repair.IndexOf("<data-", StringComparison.Ordinal)];
+        Assert.DoesNotContain("tests/Shop.Tests", instructions, StringComparison.Ordinal);
+        Assert.Contains("- tests/Shop.Tests/Shop.Tests.csproj:", repair[instructions.Length..], StringComparison.Ordinal);
         Assert.Contains("public static decimal Total(decimal price, decimal discount) => …;", repair, StringComparison.Ordinal);
         Assert.Contains("Totl", repair, StringComparison.Ordinal);
     }
