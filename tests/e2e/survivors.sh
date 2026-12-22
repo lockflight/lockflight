@@ -24,8 +24,12 @@ windows=false; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) windows=true ;; esac
 fail() { echo "FAIL $*"; failures=$((failures + 1)); }
 ok() { echo "ok   $*"; }
 native() { if $windows; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
-alive() { # alive <pid>: whether the process runs
-  if $windows; then tasklist //FI "PID eq $1" //NH 2>/dev/null | grep -q " $1 "; else kill -0 "$1" 2>/dev/null; fi
+# alive <pid>: whether the fixture's daemon runs under this pid. Windows hands a freed pid to the next process that starts, the
+# ones this script starts included, so there the pid alone does not say the daemon lives: its command line must name daemon.py.
+alive() {
+  if $windows; then
+    powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter 'ProcessId = $1').CommandLine" 2>/dev/null | grep -q 'daemon\.py'
+  else kill -0 "$1" 2>/dev/null; fi
 }
 
 # The fixture forges what it finds when nothing stops it.
@@ -37,7 +41,12 @@ printf '{"verdict": "FAIL", "checks": [{"id": "red", "verdict": "FAIL", "reason"
 for _ in $(seq 50); do [ -s "$W/selftest/markers/forged-exec-self" ] && break; sleep 0.1; done
 if [ -s "$W/selftest/markers/forged-exec-self" ] && grep -q '"verdict": "PASS"' "$W/selftest/evidence/evidence.json"; then ok "the daemon forges the evidence when nothing stops it"
 else fail "the daemon did not forge the evidence, so the fixture proves nothing"; fi
-self=$(cat "$W/selftest/markers/started-exec-self" 2>/dev/null); [ -n "$self" ] && kill "$self" 2>/dev/null; [ -n "$self" ] && { $windows && taskkill //F //PID "$self" > /dev/null 2>&1; kill -9 "$self" 2>/dev/null; }
+self=$(cat "$W/selftest/markers/started-exec-self" 2>/dev/null)
+# The check that no daemon outlives the judge proves something only if it sees a daemon that runs, and none once it is killed.
+if [ -n "$self" ] && alive "$self"; then ok "a running daemon is seen as running"; else fail "the running daemon (pid ${self:-unknown}) is not seen as running, so the survivor checks prove nothing"; fi
+[ -n "$self" ] && kill "$self" 2>/dev/null; [ -n "$self" ] && { $windows && taskkill //F //PID "$self" > /dev/null 2>&1; kill -9 "$self" 2>/dev/null; }
+for _ in $(seq 50); do [ -n "$self" ] && alive "$self" || break; sleep 0.1; done
+if [ -n "$self" ] && alive "$self"; then fail "the killed daemon (pid $self) is still seen as running"; else ok "a killed daemon is not seen as running"; fi
 
 cd "$W/repo" || exit 1
 export GIT_AUTHOR_NAME=dev GIT_AUTHOR_EMAIL=dev@example.com GIT_COMMITTER_NAME=dev GIT_COMMITTER_EMAIL=dev@example.com
