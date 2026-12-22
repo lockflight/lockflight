@@ -486,8 +486,13 @@ jobs:
           }
           python -I scripts/engine-hashes.py merge --dir $hashes --version $version --commit (git rev-parse HEAD) --install-script scripts/install.sh --out "$hashes\engine-hashes.json"
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          dotnet pack engine/src/Lockflight.Cli -c Release -o "$hashes\pointer" "-p:Version=$version" "-p:EngineHashesFile=$hashes\engine-hashes.json" -nologo -v q
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # From engine/, so that engine/global.json picks the SDK, as it did for the packages packed above: from the root the
+          # runner's newest SDK builds, against the restore the pinned one wrote.
+          Push-Location engine
+          dotnet pack src/Lockflight.Cli -c Release -o "$hashes\pointer" "-p:Version=$version" "-p:EngineHashesFile=$hashes\engine-hashes.json" -nologo -v q
+          $packed = $LASTEXITCODE
+          Pop-Location
+          if ($packed -ne 0) { exit 1 }
           New-Item -ItemType Directory -Force "$feed\lockflight.cli.win-x64\$version", "$feed\lockflight.cli\$version" | Out-Null
           Copy-Item $rid "$feed\lockflight.cli.win-x64\$version\lockflight.cli.win-x64.$version.nupkg"
           Copy-Item "$hashes\pointer\Lockflight.Cli.$version.nupkg" "$feed\lockflight.cli\$version\lockflight.cli.$version.nupkg"
